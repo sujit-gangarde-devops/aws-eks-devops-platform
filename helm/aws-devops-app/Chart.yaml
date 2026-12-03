@@ -1,0 +1,6 @@
+apiVersion: v2
+name: aws-devops-app
+description: Flask API on EKS with ALB Ingress, HPA and IRSA access to Secrets Manager
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

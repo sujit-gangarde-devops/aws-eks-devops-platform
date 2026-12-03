@@ -1,0 +1,26 @@
+# Argo CD Application: keeps the "app" namespace in sync with helm/aws-devops-app in Git.
+# Apply once after the cluster is up:  kubectl apply -f argocd/app-dev.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-devops-app-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sujit-gangarde-devops/aws-eks-devops-platform.git
+    targetRevision: main
+    path: helm/aws-devops-app
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

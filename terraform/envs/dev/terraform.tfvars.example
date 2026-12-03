@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (git-ignored)
+owner       = "sujit"
+region      = "ap-south-1"
+github_repo = "sujit-gangarde-devops/aws-eks-devops-platform"
+
+# Optional
+alert_email    = ""   # your email for CloudWatch alarms and the budget alert
+domain_name    = ""   # a Route 53 hosted zone, e.g. example.com (enables ExternalDNS)
+night_shutdown = true # Lambda scales nodes to 0 at 22:00 IST and back at 08:00

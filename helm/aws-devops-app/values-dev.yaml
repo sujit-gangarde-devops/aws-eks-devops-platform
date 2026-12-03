@@ -1,0 +1,12 @@
+# Dev environment values. Fill the placeholders from `terraform output`.
+# image.tag is updated automatically by .github/workflows/ci.yml (GitOps).
+image:
+  repository: "<account-id>.dkr.ecr.ap-south-1.amazonaws.com/aws-devops-app"
+  tag: "latest"
+
+serviceAccount:
+  roleArn: "<app_irsa_role_arn>"
+
+env:
+  DB_HOST: "<rds_endpoint>"
+  DB_SECRET_ARN: "<db_secret_arn>"

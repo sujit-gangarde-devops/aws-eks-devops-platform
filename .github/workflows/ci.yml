@@ -1,0 +1,85 @@
+name: CI - build, scan, push to ECR, update GitOps tag
+
+on:
+  pull_request:
+    paths: ["app/**", "Dockerfile", "helm/**", ".github/workflows/ci.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "Dockerfile", ".github/workflows/ci.yml"]
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: aws-devops-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r app/requirements-dev.txt
+
+      - name: Lint (flake8)
+        run: flake8 app lambda --max-line-length 120
+
+      - name: Unit tests (pytest)
+        run: pytest app/tests -q
+
+      - uses: azure/setup-helm@v4
+
+      - name: Helm lint
+        run: helm lint helm/aws-devops-app -f helm/aws-devops-app/values-dev.yaml
+
+  build-push:
+    # Only after a merge to main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # OIDC token for AWS (no access keys stored in GitHub)
+      contents: write   # commit the new image tag
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build image
+        run: |
+          IMAGE="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${GITHUB_SHA::7}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE" .
+
+      - name: Scan image (Trivy) - fail on fixable CRITICAL
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Push image to ECR
+        run: docker push "$IMAGE"
+
+      - name: Update image tag for Argo CD (GitOps)
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          REPO="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}"
+          sed -i "s|^  repository: .*|  repository: \"${REPO}\"|; s|^  tag: .*|  tag: \"${TAG}\"|" helm/aws-devops-app/values-dev.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add helm/aws-devops-app/values-dev.yaml
+          git commit -m "Deploy ${TAG} to dev [skip ci]"
+          git push

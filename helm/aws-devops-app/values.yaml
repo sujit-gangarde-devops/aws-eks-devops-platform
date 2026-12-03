@@ -1,0 +1,37 @@
+replicaCount: 2
+
+image:
+  repository: ""      # ECR repository URL (set in values-dev.yaml)
+  tag: ""             # updated by the CI pipeline on every merge to main
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  name: aws-devops-app
+  roleArn: ""         # IRSA role from terraform output app_irsa_role_arn
+
+env:
+  AWS_REGION: ap-south-1
+  DB_HOST: ""         # terraform output rds_endpoint
+  DB_NAME: appdb
+  DB_SECRET_ARN: ""   # terraform output db_secret_arn
+
+service:
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  host: ""            # e.g. app.example.com (needs domain_name + ExternalDNS); empty = ALB DNS name
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
