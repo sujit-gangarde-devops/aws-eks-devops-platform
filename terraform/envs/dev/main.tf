@@ -17,8 +17,6 @@ data "aws_availability_zones" "available" {
   state = "available"
 }
 
-data "aws_caller_identity" "current" {}
-
 # ---------------------------------------------------------------------------
 # Network: VPC with public, private and database subnets in 2 AZs.
 # Public subnets hold the ALB, private subnets hold the EKS nodes,
